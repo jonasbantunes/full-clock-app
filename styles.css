@@ -1,6 +1,9 @@
 :root {
   --bg: #000000;
   --clock: #e6e6e6;
+  --control-bg: rgba(230, 230, 230, 0.1);
+  --control-border: rgba(230, 230, 230, 0.45);
+  --control-text: #e6e6e6;
 }
 
 * {
@@ -37,4 +40,28 @@ body {
   letter-spacing: 0.04em;
   font-variant-numeric: tabular-nums;
   text-align: center;
+}
+
+#fullscreen-toggle {
+  position: fixed;
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  z-index: 10;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--control-border);
+  border-radius: 0.5rem;
+  background: var(--control-bg);
+  color: var(--control-text);
+  font: 600 0.85rem/1.1 system-ui, -apple-system, "Segoe UI", sans-serif;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+}
+
+#fullscreen-toggle:hover {
+  background: rgba(230, 230, 230, 0.18);
+}
+
+#fullscreen-toggle:focus-visible {
+  outline: 2px solid var(--clock);
+  outline-offset: 3px;
 }

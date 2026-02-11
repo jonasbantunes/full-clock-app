@@ -7,6 +7,7 @@ A minimal fullscreen digital clock web app (`HH:MM:SS`) with a pitch-black backg
 - Fullscreen centered clock display
 - 24-hour time format with seconds
 - Minimal black-and-light-gray visual design
+- One-tap/click fullscreen toggle
 - Installable PWA (`standalone` display mode)
 - Offline support via service worker app-shell caching
 
