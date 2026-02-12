@@ -29,17 +29,20 @@ body {
 
 #app {
   width: 100%;
+  height: 100%;
+  padding: 10vh 10vw;
   display: grid;
   place-items: center;
 }
 
 #clock {
   font-family: "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-  font-size: clamp(3rem, 20vw, 14rem);
+  font-size: clamp(2rem, min(12vw, 28vh), 14rem);
   line-height: 1;
   letter-spacing: 0.04em;
   font-variant-numeric: tabular-nums;
   text-align: center;
+  max-width: 100%;
 }
 
 #fullscreen-toggle {
