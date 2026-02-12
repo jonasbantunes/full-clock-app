@@ -1,10 +1,13 @@
-const CACHE_NAME = "clock-v4";
+const CACHE_NAME = "clock-v5";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
   "./manifest.webmanifest",
+  "./icons/settings.svg",
+  "./icons/fullscreen-enter.svg",
+  "./icons/fullscreen-exit.svg",
   "./icons/icon-192.png",
   "./icons/icon-512.png"
 ];

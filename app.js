@@ -1,14 +1,41 @@
 const clockElement = document.getElementById("clock");
+const controlsElement = document.getElementById("controls");
 const fullscreenButton = document.getElementById("fullscreen-toggle");
 const fullscreenEnterIcon = document.getElementById("fullscreen-icon-enter");
 const fullscreenExitIcon = document.getElementById("fullscreen-icon-exit");
 const settingsButton = document.getElementById("settings-toggle");
 const settingsDialog = document.getElementById("settings-dialog");
 const keepAwakeToggle = document.getElementById("keep-awake-toggle");
+const autoHideControlsToggle = document.getElementById("auto-hide-controls-toggle");
 const keepAwakeNote = document.getElementById("keep-awake-note");
 let wakeLockSentinel = null;
+let controlsHideTimeoutId = null;
 const KEEP_AWAKE_STORAGE_KEY = "keepAwakeEnabled";
+const AUTO_HIDE_CONTROLS_STORAGE_KEY = "autoHideControlsEnabled";
+const CONTROLS_AUTO_HIDE_DELAY_MS = 4000;
 let keepAwakeEnabled = true;
+let autoHideControlsEnabled = false;
+
+function loadStoredBoolean(key, fallback) {
+  try {
+    const storedValue = window.localStorage.getItem(key);
+    if (storedValue === null) {
+      return fallback;
+    }
+    return storedValue === "true";
+  } catch (error) {
+    console.warn(`Unable to read setting "${key}" from localStorage:`, error);
+    return fallback;
+  }
+}
+
+function saveStoredBoolean(key, value) {
+  try {
+    window.localStorage.setItem(key, String(value));
+  } catch (error) {
+    console.warn(`Unable to save setting "${key}" to localStorage:`, error);
+  }
+}
 
 function formatTime(date) {
   const hours = String(date.getHours()).padStart(2, "0");
@@ -83,15 +110,61 @@ function supportsWakeLock() {
 }
 
 function loadKeepAwakePreference() {
-  const storedValue = window.localStorage.getItem(KEEP_AWAKE_STORAGE_KEY);
-  if (storedValue === null) {
-    return;
-  }
-  keepAwakeEnabled = storedValue === "true";
+  keepAwakeEnabled = loadStoredBoolean(KEEP_AWAKE_STORAGE_KEY, keepAwakeEnabled);
 }
 
 function saveKeepAwakePreference() {
-  window.localStorage.setItem(KEEP_AWAKE_STORAGE_KEY, String(keepAwakeEnabled));
+  saveStoredBoolean(KEEP_AWAKE_STORAGE_KEY, keepAwakeEnabled);
+}
+
+function loadAutoHideControlsPreference() {
+  autoHideControlsEnabled = loadStoredBoolean(AUTO_HIDE_CONTROLS_STORAGE_KEY, autoHideControlsEnabled);
+}
+
+function saveAutoHideControlsPreference() {
+  saveStoredBoolean(AUTO_HIDE_CONTROLS_STORAGE_KEY, autoHideControlsEnabled);
+}
+
+function showControls() {
+  if (!controlsElement) {
+    return;
+  }
+  controlsElement.classList.remove("is-hidden");
+}
+
+function hideControls() {
+  if (!controlsElement) {
+    return;
+  }
+  controlsElement.classList.add("is-hidden");
+}
+
+function clearControlsHideTimer() {
+  if (controlsHideTimeoutId === null) {
+    return;
+  }
+  window.clearTimeout(controlsHideTimeoutId);
+  controlsHideTimeoutId = null;
+}
+
+function scheduleControlsHide() {
+  clearControlsHideTimer();
+  if (!autoHideControlsEnabled || document.hidden || settingsDialog?.open) {
+    return;
+  }
+  controlsHideTimeoutId = window.setTimeout(() => {
+    if (settingsDialog?.open) {
+      scheduleControlsHide();
+      return;
+    }
+    hideControls();
+    controlsHideTimeoutId = null;
+  }, CONTROLS_AUTO_HIDE_DELAY_MS);
+}
+
+function revealControlsTemporarily() {
+  showControls();
+  scheduleControlsHide();
 }
 
 async function acquireWakeLock() {
@@ -167,15 +240,59 @@ function updateKeepAwakeControlState() {
   }
 }
 
+function updateAutoHideControlsState() {
+  if (!autoHideControlsToggle) {
+    return;
+  }
+  autoHideControlsToggle.checked = autoHideControlsEnabled;
+}
+
+function setupControlsAutoHide() {
+  if (!controlsElement) {
+    return;
+  }
+
+  const onUserInteraction = () => {
+    if (!autoHideControlsEnabled) {
+      return;
+    }
+    revealControlsTemporarily();
+  };
+
+  const interactionEvents = ["keydown", "mousemove", "touchstart", "pointerdown"];
+  for (const eventName of interactionEvents) {
+    document.addEventListener(eventName, onUserInteraction, { passive: true });
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      clearControlsHideTimer();
+      showControls();
+      return;
+    }
+    revealControlsTemporarily();
+  });
+
+  if (autoHideControlsEnabled) {
+    revealControlsTemporarily();
+  } else {
+    showControls();
+  }
+}
+
 function setupSettingsDialog() {
-  if (!settingsButton || !settingsDialog || !keepAwakeToggle) {
+  if (!settingsButton || !settingsDialog || !keepAwakeToggle || !autoHideControlsToggle) {
     return;
   }
 
   loadKeepAwakePreference();
+  loadAutoHideControlsPreference();
   updateKeepAwakeControlState();
+  updateAutoHideControlsState();
 
   settingsButton.addEventListener("click", () => {
+    clearControlsHideTimer();
+    showControls();
     if (typeof settingsDialog.showModal === "function") {
       settingsDialog.showModal();
       return;
@@ -192,6 +309,27 @@ function setupSettingsDialog() {
     keepAwakeEnabled = target.checked;
     saveKeepAwakePreference();
     await syncWakeLockWithFullscreen();
+  });
+
+  autoHideControlsToggle.addEventListener("change", (event) => {
+    const target = event.currentTarget;
+    if (!(target instanceof HTMLInputElement)) {
+      return;
+    }
+
+    autoHideControlsEnabled = target.checked;
+    saveAutoHideControlsPreference();
+    revealControlsTemporarily();
+    if (!autoHideControlsEnabled) {
+      clearControlsHideTimer();
+      showControls();
+    }
+  });
+
+  settingsDialog.addEventListener("close", () => {
+    if (autoHideControlsEnabled) {
+      scheduleControlsHide();
+    }
   });
 }
 
@@ -234,5 +372,6 @@ function setupFullscreenToggle() {
 
 startClock();
 setupSettingsDialog();
+setupControlsAutoHide();
 setupFullscreenToggle();
 registerServiceWorker();

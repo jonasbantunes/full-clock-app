@@ -11,7 +11,7 @@
   </head>
   <body>
     <main id="app">
-      <time id="clock" aria-live="polite" aria-label="Current time">00:00:00</time>
+      <time id="clock" aria-live="off" aria-label="Current time">00:00:00</time>
     </main>
     <div id="controls" aria-label="Clock controls">
       <button id="settings-toggle" class="icon-button" type="button" aria-label="Open settings" title="Settings">
@@ -34,6 +34,10 @@
         <label class="setting-row" for="keep-awake-toggle">
           <span>Keep screen awake in fullscreen</span>
           <input id="keep-awake-toggle" type="checkbox" />
+        </label>
+        <label class="setting-row" for="auto-hide-controls-toggle">
+          <span>Auto-hide buttons after inactivity</span>
+          <input id="auto-hide-controls-toggle" type="checkbox" />
         </label>
         <p id="keep-awake-note" class="setting-note" hidden>
           Wake Lock is not supported in this browser.
