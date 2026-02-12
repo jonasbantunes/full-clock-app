@@ -9,11 +9,13 @@ const keepAwakeToggle = document.getElementById("keep-awake-toggle");
 const autoHideControlsToggle = document.getElementById("auto-hide-controls-toggle");
 const keepAwakeNote = document.getElementById("keep-awake-note");
 let wakeLockSentinel = null;
+const wakeLockSentinels = new Set();
+let wakeLockSyncQueue = Promise.resolve();
 let controlsHideTimeoutId = null;
 const KEEP_AWAKE_STORAGE_KEY = "keepAwakeEnabled";
 const AUTO_HIDE_CONTROLS_STORAGE_KEY = "autoHideControlsEnabled";
 const CONTROLS_AUTO_HIDE_DELAY_MS = 4000;
-let keepAwakeEnabled = true;
+let keepAwakeEnabled = false;
 let autoHideControlsEnabled = false;
 
 function loadStoredBoolean(key, fallback) {
@@ -174,8 +176,13 @@ async function acquireWakeLock() {
 
   try {
     wakeLockSentinel = await navigator.wakeLock.request("screen");
-    wakeLockSentinel.addEventListener("release", () => {
-      wakeLockSentinel = null;
+    const acquiredLock = wakeLockSentinel;
+    wakeLockSentinels.add(acquiredLock);
+    acquiredLock.addEventListener("release", () => {
+      wakeLockSentinels.delete(acquiredLock);
+      if (wakeLockSentinel === acquiredLock) {
+        wakeLockSentinel = null;
+      }
     });
   } catch (error) {
     console.error("Wake Lock request failed:", error);
@@ -184,25 +191,36 @@ async function acquireWakeLock() {
 }
 
 async function releaseWakeLock() {
-  if (!wakeLockSentinel) {
+  if (!wakeLockSentinel && wakeLockSentinels.size === 0) {
     return;
   }
 
-  const lock = wakeLockSentinel;
+  const locksToRelease = wakeLockSentinels.size > 0 ? Array.from(wakeLockSentinels) : [wakeLockSentinel];
+  wakeLockSentinels.clear();
   wakeLockSentinel = null;
-  try {
-    await lock.release();
-  } catch (error) {
-    console.error("Wake Lock release failed:", error);
+  for (const lock of locksToRelease) {
+    if (!lock) {
+      continue;
+    }
+    try {
+      await lock.release();
+    } catch (error) {
+      console.error("Wake Lock release failed:", error);
+    }
   }
 }
 
-async function syncWakeLockWithFullscreen() {
-  if (keepAwakeEnabled && isFullscreen() && !document.hidden) {
-    await acquireWakeLock();
-  } else {
-    await releaseWakeLock();
-  }
+function syncWakeLockWithFullscreen() {
+  wakeLockSyncQueue = wakeLockSyncQueue
+    .catch(() => {})
+    .then(async () => {
+      if (keepAwakeEnabled && isFullscreen() && !document.hidden) {
+        await acquireWakeLock();
+      } else {
+        await releaseWakeLock();
+      }
+    });
+  return wakeLockSyncQueue;
 }
 
 function updateFullscreenButton() {
