@@ -13,9 +13,36 @@
     <main id="app">
       <time id="clock" aria-live="polite" aria-label="Current time">00:00:00</time>
     </main>
-    <button id="fullscreen-toggle" type="button" aria-label="Toggle fullscreen">
-      Enter fullscreen
-    </button>
+    <div id="controls" aria-label="Clock controls">
+      <button id="settings-toggle" class="icon-button" type="button" aria-label="Open settings" title="Settings">
+        <img src="./icons/settings.svg" alt="" aria-hidden="true" />
+      </button>
+      <button
+        id="fullscreen-toggle"
+        class="icon-button"
+        type="button"
+        aria-label="Toggle fullscreen"
+        title="Toggle fullscreen"
+      >
+        <img id="fullscreen-icon-enter" src="./icons/fullscreen-enter.svg" alt="" aria-hidden="true" />
+        <img id="fullscreen-icon-exit" src="./icons/fullscreen-exit.svg" alt="" aria-hidden="true" hidden />
+      </button>
+    </div>
+    <dialog id="settings-dialog" aria-labelledby="settings-title">
+      <form method="dialog">
+        <h2 id="settings-title">Settings</h2>
+        <label class="setting-row" for="keep-awake-toggle">
+          <span>Keep screen awake in fullscreen</span>
+          <input id="keep-awake-toggle" type="checkbox" />
+        </label>
+        <p id="keep-awake-note" class="setting-note" hidden>
+          Wake Lock is not supported in this browser.
+        </p>
+        <div class="settings-actions">
+          <button type="submit">Close</button>
+        </div>
+      </form>
+    </dialog>
     <script src="./app.js" defer></script>
   </body>
 </html>

@@ -1,4 +1,4 @@
-const CACHE_NAME = "clock-v3";
+const CACHE_NAME = "clock-v4";
 const APP_SHELL = [
   "./",
   "./index.html",
