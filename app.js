@@ -4,19 +4,27 @@ const fullscreenButton = document.getElementById("fullscreen-toggle");
 const fullscreenEnterIcon = document.getElementById("fullscreen-icon-enter");
 const fullscreenExitIcon = document.getElementById("fullscreen-icon-exit");
 const settingsButton = document.getElementById("settings-toggle");
+const languageButton = document.getElementById("language-toggle");
 const settingsDialog = document.getElementById("settings-dialog");
+const languageDialog = document.getElementById("language-dialog");
 const keepAwakeToggle = document.getElementById("keep-awake-toggle");
 const autoHideControlsToggle = document.getElementById("auto-hide-controls-toggle");
+const displayLanguageInputs = document.querySelectorAll('input[name="display-language"]');
 const timeFormat24hInput = document.getElementById("time-format-24h");
 const timeFormat12hInput = document.getElementById("time-format-12h");
 const keepAwakeNote = document.getElementById("keep-awake-note");
+const toastElement = document.getElementById("toast");
 const TRANSLATIONS = {
   en: {
     appTitle: "Fullscreen Clock",
     currentTime: "Current time",
     clockControls: "Clock controls",
     openSettings: "Open settings",
+    openLanguage: "Open language selector",
     settings: "Settings",
+    language: "Language",
+    languageSelection: "Language",
+    languageChanged: "Language updated",
     keepAwakeInFullscreen: "Keep screen awake in fullscreen",
     autoHideButtons: "Auto-hide buttons after inactivity",
     timeFormat: "Time format",
@@ -34,7 +42,11 @@ const TRANSLATIONS = {
     currentTime: "Hora atual",
     clockControls: "Controles do relógio",
     openSettings: "Abrir configurações",
+    openLanguage: "Abrir seletor de idioma",
     settings: "Configurações",
+    language: "Idioma",
+    languageSelection: "Idioma",
+    languageChanged: "Idioma atualizado",
     keepAwakeInFullscreen: "Manter a tela ativa em tela cheia",
     autoHideButtons: "Ocultar botões automaticamente após inatividade",
     timeFormat: "Formato de hora",
@@ -52,7 +64,11 @@ const TRANSLATIONS = {
     currentTime: "Hora actual",
     clockControls: "Controles del reloj",
     openSettings: "Abrir ajustes",
+    openLanguage: "Abrir selector de idioma",
     settings: "Ajustes",
+    language: "Idioma",
+    languageSelection: "Idioma",
+    languageChanged: "Idioma actualizado",
     keepAwakeInFullscreen: "Mantener la pantalla activa en pantalla completa",
     autoHideButtons: "Ocultar botones automáticamente tras inactividad",
     timeFormat: "Formato de hora",
@@ -72,14 +88,20 @@ let wakeLockSyncQueue = Promise.resolve();
 let controlsHideTimeoutId = null;
 const KEEP_AWAKE_STORAGE_KEY = "keepAwakeEnabled";
 const AUTO_HIDE_CONTROLS_STORAGE_KEY = "autoHideControlsEnabled";
+const DISPLAY_LANGUAGE_STORAGE_KEY = "displayLanguagePreference";
 const TIME_FORMAT_STORAGE_KEY = "timeFormatPreference";
 const CONTROLS_AUTO_HIDE_DELAY_MS = 4000;
 const TIME_FORMAT_24H = "24h";
 const TIME_FORMAT_12H = "12h";
+const SUPPORTED_LOCALES = ["en", "pt-BR", "es-419"];
 let currentLocale = "en";
 let keepAwakeEnabled = false;
 let autoHideControlsEnabled = false;
 let timeFormatPreference = TIME_FORMAT_24H;
+let toastHideTimeoutId = null;
+let toastFinalizeTimeoutId = null;
+const TOAST_VISIBLE_DURATION_MS = 2600;
+const TOAST_EXIT_DURATION_MS = 520;
 
 function getBrowserLocales() {
   return Array.isArray(navigator.languages) && navigator.languages.length > 0
@@ -126,6 +148,10 @@ function detectLocale() {
   return "en";
 }
 
+function isSupportedLocale(locale) {
+  return SUPPORTED_LOCALES.includes(locale);
+}
+
 function t(key) {
   return TRANSLATIONS[currentLocale][key] || TRANSLATIONS.en[key] || key;
 }
@@ -161,10 +187,12 @@ function applyLocalization() {
   }
 
   updateFullscreenButton();
+  updateLanguageControlState();
 }
 
 function initializeLocalization() {
-  currentLocale = detectLocale();
+  const storedPreference = loadStoredDisplayLanguagePreference();
+  currentLocale = storedPreference && isSupportedLocale(storedPreference) ? storedPreference : detectLocale();
   applyLocalization();
 }
 
@@ -186,6 +214,31 @@ function saveStoredBoolean(key, value) {
     window.localStorage.setItem(key, String(value));
   } catch (error) {
     console.warn(`Unable to save setting "${key}" to localStorage:`, error);
+  }
+}
+
+function loadStoredDisplayLanguagePreference() {
+  try {
+    const storedValue = window.localStorage.getItem(DISPLAY_LANGUAGE_STORAGE_KEY);
+    if (isSupportedLocale(storedValue)) {
+      return storedValue;
+    }
+    return null;
+  } catch (error) {
+    console.warn(`Unable to read setting "${DISPLAY_LANGUAGE_STORAGE_KEY}" from localStorage:`, error);
+    return null;
+  }
+}
+
+function saveStoredDisplayLanguagePreference(locale) {
+  if (!isSupportedLocale(locale)) {
+    return;
+  }
+
+  try {
+    window.localStorage.setItem(DISPLAY_LANGUAGE_STORAGE_KEY, locale);
+  } catch (error) {
+    console.warn(`Unable to save setting "${DISPLAY_LANGUAGE_STORAGE_KEY}" to localStorage:`, error);
   }
 }
 
@@ -398,11 +451,11 @@ function clearControlsHideTimer() {
 
 function scheduleControlsHide() {
   clearControlsHideTimer();
-  if (!autoHideControlsEnabled || document.hidden || settingsDialog?.open) {
+  if (!autoHideControlsEnabled || document.hidden || settingsDialog?.open || languageDialog?.open) {
     return;
   }
   controlsHideTimeoutId = window.setTimeout(() => {
-    if (settingsDialog?.open) {
+    if (settingsDialog?.open || languageDialog?.open) {
       scheduleControlsHide();
       return;
     }
@@ -512,6 +565,19 @@ function updateAutoHideControlsState() {
   autoHideControlsToggle.checked = autoHideControlsEnabled;
 }
 
+function updateLanguageControlState() {
+  if (!isSupportedLocale(currentLocale) || !displayLanguageInputs.length) {
+    return;
+  }
+
+  for (const input of displayLanguageInputs) {
+    if (!(input instanceof HTMLInputElement)) {
+      continue;
+    }
+    input.checked = input.value === currentLocale;
+  }
+}
+
 function updateTimeFormatControlState() {
   if (timeFormat24hInput) {
     timeFormat24hInput.checked = timeFormatPreference === TIME_FORMAT_24H;
@@ -519,6 +585,39 @@ function updateTimeFormatControlState() {
   if (timeFormat12hInput) {
     timeFormat12hInput.checked = timeFormatPreference === TIME_FORMAT_12H;
   }
+}
+
+function showToast(message) {
+  if (!toastElement || !message) {
+    return;
+  }
+
+  if (toastHideTimeoutId !== null) {
+    window.clearTimeout(toastHideTimeoutId);
+    toastHideTimeoutId = null;
+  }
+  if (toastFinalizeTimeoutId !== null) {
+    window.clearTimeout(toastFinalizeTimeoutId);
+    toastFinalizeTimeoutId = null;
+  }
+
+  toastElement.textContent = message;
+  toastElement.hidden = false;
+  toastElement.classList.remove("is-hiding");
+  toastElement.classList.remove("is-visible");
+  void toastElement.offsetWidth;
+  toastElement.classList.add("is-visible");
+
+  toastHideTimeoutId = window.setTimeout(() => {
+    toastElement.classList.remove("is-visible");
+    toastElement.classList.add("is-hiding");
+    toastFinalizeTimeoutId = window.setTimeout(() => {
+      toastElement.classList.remove("is-hiding");
+      toastElement.hidden = true;
+      toastFinalizeTimeoutId = null;
+    }, TOAST_EXIT_DURATION_MS);
+    toastHideTimeoutId = null;
+  }, TOAST_VISIBLE_DURATION_MS);
 }
 
 function setupControlsAutoHide() {
@@ -555,7 +654,14 @@ function setupControlsAutoHide() {
 }
 
 function setupSettingsDialog() {
-  if (!settingsButton || !settingsDialog || !keepAwakeToggle || !autoHideControlsToggle || !timeFormat24hInput || !timeFormat12hInput) {
+  if (
+    !settingsButton ||
+    !settingsDialog ||
+    !keepAwakeToggle ||
+    !autoHideControlsToggle ||
+    !timeFormat24hInput ||
+    !timeFormat12hInput
+  ) {
     return;
   }
 
@@ -626,6 +732,57 @@ function setupSettingsDialog() {
   });
 }
 
+function setupLanguageDialog() {
+  if (!languageButton || !languageDialog || !displayLanguageInputs.length) {
+    return;
+  }
+
+  updateLanguageControlState();
+
+  languageButton.addEventListener("click", () => {
+    clearControlsHideTimer();
+    showControls();
+    if (typeof languageDialog.showModal === "function") {
+      languageDialog.showModal();
+      return;
+    }
+    languageDialog.setAttribute("open", "open");
+  });
+
+  for (const input of displayLanguageInputs) {
+    if (!(input instanceof HTMLInputElement)) {
+      continue;
+    }
+
+    input.addEventListener("change", (event) => {
+      const target = event.currentTarget;
+      if (!(target instanceof HTMLInputElement) || !isSupportedLocale(target.value)) {
+        return;
+      }
+
+      currentLocale = target.value;
+      saveStoredDisplayLanguagePreference(currentLocale);
+      applyLocalization();
+      renderClock();
+      showToast(t("languageChanged"));
+      if (typeof languageDialog.close === "function") {
+        languageDialog.close();
+      } else {
+        languageDialog.removeAttribute("open");
+        if (autoHideControlsEnabled) {
+          scheduleControlsHide();
+        }
+      }
+    });
+  }
+
+  languageDialog.addEventListener("close", () => {
+    if (autoHideControlsEnabled) {
+      scheduleControlsHide();
+    }
+  });
+}
+
 function setupFullscreenToggle() {
   if (!fullscreenButton) {
     return;
@@ -667,6 +824,7 @@ initializeLocalization();
 initializeTimeFormatPreference();
 startClock();
 setupSettingsDialog();
+setupLanguageDialog();
 setupControlsAutoHide();
 setupFullscreenToggle();
 registerServiceWorker();

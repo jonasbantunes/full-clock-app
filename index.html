@@ -26,6 +26,17 @@
         <img src="./icons/settings.svg" alt="" aria-hidden="true" />
       </button>
       <button
+        id="language-toggle"
+        class="icon-button"
+        type="button"
+        aria-label="Open language selector"
+        title="Language"
+        data-i18n-aria-label="openLanguage"
+        data-i18n-title="language"
+      >
+        <img src="./icons/translate.svg" alt="" aria-hidden="true" />
+      </button>
+      <button
         id="fullscreen-toggle"
         class="icon-button"
         type="button"
@@ -66,6 +77,29 @@
         </div>
       </form>
     </dialog>
+    <dialog id="language-dialog" aria-labelledby="language-title">
+      <form method="dialog">
+        <h2 id="language-title" data-i18n="languageSelection">Language</h2>
+        <fieldset class="setting-group" role="radiogroup" aria-labelledby="language-title">
+          <label class="setting-row" for="display-language-en">
+            <span>English</span>
+            <input id="display-language-en" name="display-language" type="radio" value="en" />
+          </label>
+          <label class="setting-row" for="display-language-es-419">
+            <span>Espa&ntilde;ol</span>
+            <input id="display-language-es-419" name="display-language" type="radio" value="es-419" />
+          </label>
+          <label class="setting-row" for="display-language-pt-br">
+            <span>Portugu&ecirc;s</span>
+            <input id="display-language-pt-br" name="display-language" type="radio" value="pt-BR" />
+          </label>
+        </fieldset>
+        <div class="settings-actions">
+          <button type="submit" data-i18n="close">Close</button>
+        </div>
+      </form>
+    </dialog>
+    <div id="toast" role="status" aria-live="polite" aria-atomic="true" hidden></div>
     <script src="./app.js" defer></script>
   </body>
 </html>
