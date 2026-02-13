@@ -7,6 +7,8 @@ const settingsButton = document.getElementById("settings-toggle");
 const settingsDialog = document.getElementById("settings-dialog");
 const keepAwakeToggle = document.getElementById("keep-awake-toggle");
 const autoHideControlsToggle = document.getElementById("auto-hide-controls-toggle");
+const timeFormat24hInput = document.getElementById("time-format-24h");
+const timeFormat12hInput = document.getElementById("time-format-12h");
 const keepAwakeNote = document.getElementById("keep-awake-note");
 const TRANSLATIONS = {
   en: {
@@ -17,7 +19,12 @@ const TRANSLATIONS = {
     settings: "Settings",
     keepAwakeInFullscreen: "Keep screen awake in fullscreen",
     autoHideButtons: "Auto-hide buttons after inactivity",
+    timeFormat: "Time format",
+    timeFormat24h: "24-hour",
+    timeFormat12h: "12-hour (AM/PM)",
     wakeLockUnsupported: "Wake Lock is not supported in this browser.",
+    amLabel: "AM",
+    pmLabel: "PM",
     close: "Close",
     enterFullscreen: "Enter fullscreen",
     exitFullscreen: "Exit fullscreen"
@@ -30,7 +37,12 @@ const TRANSLATIONS = {
     settings: "Configurações",
     keepAwakeInFullscreen: "Manter a tela ativa em tela cheia",
     autoHideButtons: "Ocultar botões automaticamente após inatividade",
+    timeFormat: "Formato de hora",
+    timeFormat24h: "24 horas",
+    timeFormat12h: "12 horas (AM/PM)",
     wakeLockUnsupported: "O Wake Lock não é compatível com este navegador.",
+    amLabel: "AM",
+    pmLabel: "PM",
     close: "Fechar",
     enterFullscreen: "Entrar em tela cheia",
     exitFullscreen: "Sair da tela cheia"
@@ -43,7 +55,12 @@ const TRANSLATIONS = {
     settings: "Ajustes",
     keepAwakeInFullscreen: "Mantener la pantalla activa en pantalla completa",
     autoHideButtons: "Ocultar botones automáticamente tras inactividad",
+    timeFormat: "Formato de hora",
+    timeFormat24h: "24 horas",
+    timeFormat12h: "12 horas (AM/PM)",
     wakeLockUnsupported: "Wake Lock no es compatible con este navegador.",
+    amLabel: "AM",
+    pmLabel: "PM",
     close: "Cerrar",
     enterFullscreen: "Entrar en pantalla completa",
     exitFullscreen: "Salir de pantalla completa"
@@ -55,19 +72,23 @@ let wakeLockSyncQueue = Promise.resolve();
 let controlsHideTimeoutId = null;
 const KEEP_AWAKE_STORAGE_KEY = "keepAwakeEnabled";
 const AUTO_HIDE_CONTROLS_STORAGE_KEY = "autoHideControlsEnabled";
+const TIME_FORMAT_STORAGE_KEY = "timeFormatPreference";
 const CONTROLS_AUTO_HIDE_DELAY_MS = 4000;
+const TIME_FORMAT_24H = "24h";
+const TIME_FORMAT_12H = "12h";
 let currentLocale = "en";
-let timeFormatter = createTimeFormatter(currentLocale);
 let keepAwakeEnabled = false;
 let autoHideControlsEnabled = false;
+let timeFormatPreference = TIME_FORMAT_24H;
 
-function createTimeFormatter(locale) {
-  return new Intl.DateTimeFormat(locale, {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false
-  });
+function getBrowserLocales() {
+  return Array.isArray(navigator.languages) && navigator.languages.length > 0
+    ? navigator.languages
+    : [navigator.language];
+}
+
+function pad2(value) {
+  return String(value).padStart(2, "0");
 }
 
 function normalizeLocale(locale) {
@@ -95,9 +116,7 @@ function normalizeLocale(locale) {
 }
 
 function detectLocale() {
-  const browserLocales = Array.isArray(navigator.languages) && navigator.languages.length > 0
-    ? navigator.languages
-    : [navigator.language];
+  const browserLocales = getBrowserLocales();
   for (const locale of browserLocales) {
     const supportedLocale = normalizeLocale(locale);
     if (supportedLocale && TRANSLATIONS[supportedLocale]) {
@@ -113,7 +132,6 @@ function t(key) {
 
 function applyLocalization() {
   document.documentElement.lang = currentLocale;
-  timeFormatter = createTimeFormatter(currentLocale);
 
   const textElements = document.querySelectorAll("[data-i18n]");
   for (const element of textElements) {
@@ -171,8 +189,108 @@ function saveStoredBoolean(key, value) {
   }
 }
 
+function loadStoredTimeFormatPreference() {
+  const fallback = guessInitialTimeFormat();
+  try {
+    const storedValue = window.localStorage.getItem(TIME_FORMAT_STORAGE_KEY);
+    if (storedValue === TIME_FORMAT_24H || storedValue === TIME_FORMAT_12H) {
+      return storedValue;
+    }
+    return fallback;
+  } catch (error) {
+    console.warn(`Unable to read setting "${TIME_FORMAT_STORAGE_KEY}" from localStorage:`, error);
+    return fallback;
+  }
+}
+
+function saveStoredTimeFormatPreference() {
+  try {
+    window.localStorage.setItem(TIME_FORMAT_STORAGE_KEY, timeFormatPreference);
+  } catch (error) {
+    console.warn(`Unable to save setting "${TIME_FORMAT_STORAGE_KEY}" to localStorage:`, error);
+  }
+}
+
+function guessTimeFormatFromIntlLocale(locale) {
+  try {
+    const resolved = new Intl.DateTimeFormat(locale).resolvedOptions();
+    if (resolved.hour12 === true || resolved.hourCycle === "h11" || resolved.hourCycle === "h12") {
+      return TIME_FORMAT_12H;
+    }
+    if (resolved.hour12 === false || resolved.hourCycle === "h23" || resolved.hourCycle === "h24") {
+      return TIME_FORMAT_24H;
+    }
+  } catch (error) {
+    console.warn("Unable to infer hour cycle from Intl for locale:", locale, error);
+  }
+  return null;
+}
+
+function guessTimeFormatFromLocaleFallback(locale) {
+  if (!locale) {
+    return null;
+  }
+
+  const normalized = locale.toLowerCase();
+  if (normalized === "pt-br" || normalized.startsWith("pt-br-") || normalized.startsWith("pt")) {
+    return TIME_FORMAT_24H;
+  }
+  if (normalized === "es-419" || normalized.startsWith("es-419-") || normalized.startsWith("es")) {
+    return TIME_FORMAT_24H;
+  }
+  if (
+    normalized === "en-us" ||
+    normalized.startsWith("en-us-") ||
+    normalized === "en-ph" ||
+    normalized.startsWith("en-ph-") ||
+    normalized === "en-ca" ||
+    normalized.startsWith("en-ca-") ||
+    normalized === "en-au" ||
+    normalized.startsWith("en-au-") ||
+    normalized === "en-nz" ||
+    normalized.startsWith("en-nz-") ||
+    normalized.startsWith("en")
+  ) {
+    return TIME_FORMAT_12H;
+  }
+  return null;
+}
+
+function guessInitialTimeFormat() {
+  for (const locale of getBrowserLocales()) {
+    const intlGuess = guessTimeFormatFromIntlLocale(locale);
+    if (intlGuess) {
+      return intlGuess;
+    }
+  }
+  for (const locale of getBrowserLocales()) {
+    const fallbackGuess = guessTimeFormatFromLocaleFallback(locale);
+    if (fallbackGuess) {
+      return fallbackGuess;
+    }
+  }
+  return TIME_FORMAT_24H;
+}
+
+function initializeTimeFormatPreference() {
+  timeFormatPreference = loadStoredTimeFormatPreference();
+}
+
+function getMeridiemLabel(hours) {
+  return hours >= 12 ? t("pmLabel") : t("amLabel");
+}
+
 function formatTime(date) {
-  return timeFormatter.format(date);
+  const hours = date.getHours();
+  const minutes = pad2(date.getMinutes());
+  const seconds = pad2(date.getSeconds());
+
+  if (timeFormatPreference === TIME_FORMAT_12H) {
+    const hour12 = hours % 12 || 12;
+    return `${String(hour12)}:${minutes}:${seconds} ${getMeridiemLabel(hours)}`;
+  }
+
+  return `${pad2(hours)}:${minutes}:${seconds}`;
 }
 
 function renderClock() {
@@ -394,6 +512,15 @@ function updateAutoHideControlsState() {
   autoHideControlsToggle.checked = autoHideControlsEnabled;
 }
 
+function updateTimeFormatControlState() {
+  if (timeFormat24hInput) {
+    timeFormat24hInput.checked = timeFormatPreference === TIME_FORMAT_24H;
+  }
+  if (timeFormat12hInput) {
+    timeFormat12hInput.checked = timeFormatPreference === TIME_FORMAT_12H;
+  }
+}
+
 function setupControlsAutoHide() {
   if (!controlsElement) {
     return;
@@ -428,7 +555,7 @@ function setupControlsAutoHide() {
 }
 
 function setupSettingsDialog() {
-  if (!settingsButton || !settingsDialog || !keepAwakeToggle || !autoHideControlsToggle) {
+  if (!settingsButton || !settingsDialog || !keepAwakeToggle || !autoHideControlsToggle || !timeFormat24hInput || !timeFormat12hInput) {
     return;
   }
 
@@ -436,6 +563,7 @@ function setupSettingsDialog() {
   loadAutoHideControlsPreference();
   updateKeepAwakeControlState();
   updateAutoHideControlsState();
+  updateTimeFormatControlState();
 
   settingsButton.addEventListener("click", () => {
     clearControlsHideTimer();
@@ -472,6 +600,24 @@ function setupSettingsDialog() {
       showControls();
     }
   });
+
+  const timeFormatInputs = [timeFormat24hInput, timeFormat12hInput];
+  for (const input of timeFormatInputs) {
+    input.addEventListener("change", (event) => {
+      const target = event.currentTarget;
+      if (!(target instanceof HTMLInputElement)) {
+        return;
+      }
+      if (target.value !== TIME_FORMAT_24H && target.value !== TIME_FORMAT_12H) {
+        return;
+      }
+
+      timeFormatPreference = target.value;
+      saveStoredTimeFormatPreference();
+      updateTimeFormatControlState();
+      renderClock();
+    });
+  }
 
   settingsDialog.addEventListener("close", () => {
     if (autoHideControlsEnabled) {
@@ -518,6 +664,7 @@ function setupFullscreenToggle() {
 }
 
 initializeLocalization();
+initializeTimeFormatPreference();
 startClock();
 setupSettingsDialog();
 setupControlsAutoHide();

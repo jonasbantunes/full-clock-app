@@ -47,6 +47,17 @@
           <span data-i18n="autoHideButtons">Auto-hide buttons after inactivity</span>
           <input id="auto-hide-controls-toggle" type="checkbox" />
         </label>
+        <fieldset class="setting-group" role="radiogroup" aria-labelledby="time-format-title">
+          <legend id="time-format-title" data-i18n="timeFormat">Time format</legend>
+          <label class="setting-row" for="time-format-24h">
+            <span data-i18n="timeFormat24h">24-hour</span>
+            <input id="time-format-24h" name="time-format" type="radio" value="24h" />
+          </label>
+          <label class="setting-row" for="time-format-12h">
+            <span data-i18n="timeFormat12h">12-hour (AM/PM)</span>
+            <input id="time-format-12h" name="time-format" type="radio" value="12h" />
+          </label>
+        </fieldset>
         <p id="keep-awake-note" class="setting-note" hidden data-i18n="wakeLockUnsupported">
           Wake Lock is not supported in this browser.
         </p>
