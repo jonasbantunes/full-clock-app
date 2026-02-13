@@ -5,16 +5,24 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#000000" />
     <meta name="background-color" content="#000000" />
-    <title>Fullscreen Clock</title>
+    <title data-i18n="appTitle">Fullscreen Clock</title>
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
     <main id="app">
-      <time id="clock" aria-live="off" aria-label="Current time">00:00:00</time>
+      <time id="clock" aria-live="off" aria-label="Current time" data-i18n-aria-label="currentTime">00:00:00</time>
     </main>
-    <div id="controls" aria-label="Clock controls">
-      <button id="settings-toggle" class="icon-button" type="button" aria-label="Open settings" title="Settings">
+    <div id="controls" aria-label="Clock controls" data-i18n-aria-label="clockControls">
+      <button
+        id="settings-toggle"
+        class="icon-button"
+        type="button"
+        aria-label="Open settings"
+        title="Settings"
+        data-i18n-aria-label="openSettings"
+        data-i18n-title="settings"
+      >
         <img src="./icons/settings.svg" alt="" aria-hidden="true" />
       </button>
       <button
@@ -30,20 +38,20 @@
     </div>
     <dialog id="settings-dialog" aria-labelledby="settings-title">
       <form method="dialog">
-        <h2 id="settings-title">Settings</h2>
+        <h2 id="settings-title" data-i18n="settings">Settings</h2>
         <label class="setting-row" for="keep-awake-toggle">
-          <span>Keep screen awake in fullscreen</span>
+          <span data-i18n="keepAwakeInFullscreen">Keep screen awake in fullscreen</span>
           <input id="keep-awake-toggle" type="checkbox" />
         </label>
         <label class="setting-row" for="auto-hide-controls-toggle">
-          <span>Auto-hide buttons after inactivity</span>
+          <span data-i18n="autoHideButtons">Auto-hide buttons after inactivity</span>
           <input id="auto-hide-controls-toggle" type="checkbox" />
         </label>
-        <p id="keep-awake-note" class="setting-note" hidden>
+        <p id="keep-awake-note" class="setting-note" hidden data-i18n="wakeLockUnsupported">
           Wake Lock is not supported in this browser.
         </p>
         <div class="settings-actions">
-          <button type="submit">Close</button>
+          <button type="submit" data-i18n="close">Close</button>
         </div>
       </form>
     </dialog>

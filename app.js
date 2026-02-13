@@ -8,6 +8,47 @@ const settingsDialog = document.getElementById("settings-dialog");
 const keepAwakeToggle = document.getElementById("keep-awake-toggle");
 const autoHideControlsToggle = document.getElementById("auto-hide-controls-toggle");
 const keepAwakeNote = document.getElementById("keep-awake-note");
+const TRANSLATIONS = {
+  en: {
+    appTitle: "Fullscreen Clock",
+    currentTime: "Current time",
+    clockControls: "Clock controls",
+    openSettings: "Open settings",
+    settings: "Settings",
+    keepAwakeInFullscreen: "Keep screen awake in fullscreen",
+    autoHideButtons: "Auto-hide buttons after inactivity",
+    wakeLockUnsupported: "Wake Lock is not supported in this browser.",
+    close: "Close",
+    enterFullscreen: "Enter fullscreen",
+    exitFullscreen: "Exit fullscreen"
+  },
+  "pt-BR": {
+    appTitle: "Relógio em Tela Cheia",
+    currentTime: "Hora atual",
+    clockControls: "Controles do relógio",
+    openSettings: "Abrir configurações",
+    settings: "Configurações",
+    keepAwakeInFullscreen: "Manter a tela ativa em tela cheia",
+    autoHideButtons: "Ocultar botões automaticamente após inatividade",
+    wakeLockUnsupported: "O Wake Lock não é compatível com este navegador.",
+    close: "Fechar",
+    enterFullscreen: "Entrar em tela cheia",
+    exitFullscreen: "Sair da tela cheia"
+  },
+  "es-419": {
+    appTitle: "Reloj de Pantalla Completa",
+    currentTime: "Hora actual",
+    clockControls: "Controles del reloj",
+    openSettings: "Abrir ajustes",
+    settings: "Ajustes",
+    keepAwakeInFullscreen: "Mantener la pantalla activa en pantalla completa",
+    autoHideButtons: "Ocultar botones automáticamente tras inactividad",
+    wakeLockUnsupported: "Wake Lock no es compatible con este navegador.",
+    close: "Cerrar",
+    enterFullscreen: "Entrar en pantalla completa",
+    exitFullscreen: "Salir de pantalla completa"
+  }
+};
 let wakeLockSentinel = null;
 const wakeLockSentinels = new Set();
 let wakeLockSyncQueue = Promise.resolve();
@@ -15,8 +56,99 @@ let controlsHideTimeoutId = null;
 const KEEP_AWAKE_STORAGE_KEY = "keepAwakeEnabled";
 const AUTO_HIDE_CONTROLS_STORAGE_KEY = "autoHideControlsEnabled";
 const CONTROLS_AUTO_HIDE_DELAY_MS = 4000;
+let currentLocale = "en";
+let timeFormatter = createTimeFormatter(currentLocale);
 let keepAwakeEnabled = false;
 let autoHideControlsEnabled = false;
+
+function createTimeFormatter(locale) {
+  return new Intl.DateTimeFormat(locale, {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false
+  });
+}
+
+function normalizeLocale(locale) {
+  if (!locale) {
+    return null;
+  }
+
+  const normalized = locale.toLowerCase();
+  if (normalized === "pt-br" || normalized.startsWith("pt-br-")) {
+    return "pt-BR";
+  }
+  if (normalized.startsWith("pt")) {
+    return "pt-BR";
+  }
+  if (normalized === "es-419" || normalized.startsWith("es-419-")) {
+    return "es-419";
+  }
+  if (normalized.startsWith("es")) {
+    return "es-419";
+  }
+  if (normalized.startsWith("en")) {
+    return "en";
+  }
+  return null;
+}
+
+function detectLocale() {
+  const browserLocales = Array.isArray(navigator.languages) && navigator.languages.length > 0
+    ? navigator.languages
+    : [navigator.language];
+  for (const locale of browserLocales) {
+    const supportedLocale = normalizeLocale(locale);
+    if (supportedLocale && TRANSLATIONS[supportedLocale]) {
+      return supportedLocale;
+    }
+  }
+  return "en";
+}
+
+function t(key) {
+  return TRANSLATIONS[currentLocale][key] || TRANSLATIONS.en[key] || key;
+}
+
+function applyLocalization() {
+  document.documentElement.lang = currentLocale;
+  timeFormatter = createTimeFormatter(currentLocale);
+
+  const textElements = document.querySelectorAll("[data-i18n]");
+  for (const element of textElements) {
+    const key = element.getAttribute("data-i18n");
+    if (!key) {
+      continue;
+    }
+    element.textContent = t(key);
+  }
+
+  const ariaLabelElements = document.querySelectorAll("[data-i18n-aria-label]");
+  for (const element of ariaLabelElements) {
+    const key = element.getAttribute("data-i18n-aria-label");
+    if (!key) {
+      continue;
+    }
+    element.setAttribute("aria-label", t(key));
+  }
+
+  const titleElements = document.querySelectorAll("[data-i18n-title]");
+  for (const element of titleElements) {
+    const key = element.getAttribute("data-i18n-title");
+    if (!key) {
+      continue;
+    }
+    element.setAttribute("title", t(key));
+  }
+
+  updateFullscreenButton();
+}
+
+function initializeLocalization() {
+  currentLocale = detectLocale();
+  applyLocalization();
+}
 
 function loadStoredBoolean(key, fallback) {
   try {
@@ -40,10 +172,7 @@ function saveStoredBoolean(key, value) {
 }
 
 function formatTime(date) {
-  const hours = String(date.getHours()).padStart(2, "0");
-  const minutes = String(date.getMinutes()).padStart(2, "0");
-  const seconds = String(date.getSeconds()).padStart(2, "0");
-  return `${hours}:${minutes}:${seconds}`;
+  return timeFormatter.format(date);
 }
 
 function renderClock() {
@@ -235,8 +364,8 @@ function updateFullscreenButton() {
 
   fullscreenButton.hidden = false;
   const fullscreenActive = isFullscreen();
-  fullscreenButton.setAttribute("aria-label", fullscreenActive ? "Exit fullscreen" : "Enter fullscreen");
-  fullscreenButton.title = fullscreenActive ? "Exit fullscreen" : "Enter fullscreen";
+  fullscreenButton.setAttribute("aria-label", fullscreenActive ? t("exitFullscreen") : t("enterFullscreen"));
+  fullscreenButton.title = fullscreenActive ? t("exitFullscreen") : t("enterFullscreen");
   if (fullscreenEnterIcon) {
     fullscreenEnterIcon.hidden = fullscreenActive;
   }
@@ -388,6 +517,7 @@ function setupFullscreenToggle() {
   });
 }
 
+initializeLocalization();
 startClock();
 setupSettingsDialog();
 setupControlsAutoHide();

@@ -8,6 +8,7 @@ A minimal fullscreen digital clock web app (`HH:MM:SS`) with a pitch-black backg
 - 24-hour time format with seconds
 - Minimal black-and-light-gray visual design
 - One-tap/click fullscreen toggle
+- Localized UI strings for English (`en`), Brazilian Portuguese (`pt-BR`), and Spanish Latin America (`es-419`)
 - Installable PWA (`standalone` display mode)
 - Offline support via service worker app-shell caching
 
