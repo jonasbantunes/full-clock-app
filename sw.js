@@ -1,9 +1,18 @@
-const CACHE_NAME = "clock-v12";
+const CACHE_NAME = "clock-v13";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
+  "./src/bootstrap.js",
+  "./src/dom.js",
+  "./src/constants.js",
+  "./src/preferences.js",
+  "./src/i18n.js",
+  "./src/clock.js",
+  "./src/fullscreen-wakelock.js",
+  "./src/ui.js",
+  "./src/service-worker.js",
   "./manifest.webmanifest",
   "./icons/settings-2.svg",
   "./icons/languages.svg",
